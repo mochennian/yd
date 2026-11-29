@@ -8,12 +8,20 @@
     body { margin: 0; overflow: hidden; background: #010208; }
     canvas { display: block; }
     
+    /* 🌟 调整 1：把底部文字调高一点，贴近树底 */
     #text {
-      position: absolute; bottom: 8%; width: 100%; text-align: center;
-      color: rgba(220, 240, 255, 0.95); font-family: 'Georgia', serif;
-      font-size: 2rem; font-style: italic; letter-spacing: 5px;
+      position: absolute; 
+      bottom: 14%; /* 原来是 8%，现在提高到 14% 正好在树干下方 */
+      width: 100%; 
+      text-align: center;
+      color: rgba(220, 240, 255, 0.95); 
+      font-family: 'Georgia', serif;
+      font-size: 1.8rem; /* 稍微缩小一点，更精致 */
+      font-style: italic; 
+      letter-spacing: 5px;
       text-shadow: 0 0 20px rgba(100, 200, 255, 0.8), 0 0 40px rgba(100, 200, 255, 0.4); 
-      pointer-events: none; z-index: 10;
+      pointer-events: none; 
+      z-index: 10;
     }
 
     #to-text {
@@ -53,7 +61,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // ================== 1. 🌌 顶部极光 + 🌟 恢复的暗色星空 ==================
+    // ================== 1. 顶部极光 + 恢复的暗色星空 ==================
     const bgGeo = new THREE.SphereGeometry(100, 64, 64); 
     const bgMat = new THREE.ShaderMaterial({
       uniforms: { time: { value: 0 } },
@@ -72,7 +80,7 @@
           vec3 dark = vec3(0.01, 0.02, 0.05);
           vec3 finalColor = dark;
           
-          // 极光 (y > 0.5)
+          // 极光
           if(y > 0.5) {
               float wave1 = sin(x * 4.0 + time * 0.4 + y * 8.0) * 0.5 + 0.5;
               float wave2 = cos(x * 3.0 - time * 0.3 + y * 10.0) * 0.5 + 0.5;
@@ -97,11 +105,10 @@
               finalColor = mix(dark, reflectColor, smoothstep(0.4, 0.0, y));
           }
 
-          // 🌟 恢复星空，但亮度调低：
-          // 原来阈值是 0.999 太稀疏，0.99 太亮，这里用 0.995 保证数量
+          // 🌟 恢复的星空
           float stars = noise(vUv * 800.0);
-          if(stars > 0.996) finalColor += vec3(0.4, 0.5, 0.7); // 暗蓝色的星星
-          else if(stars > 0.993) finalColor += vec3(0.2, 0.25, 0.4); // 更暗的星星
+          if(stars > 0.996) finalColor += vec3(0.4, 0.5, 0.7); 
+          else if(stars > 0.993) finalColor += vec3(0.2, 0.25, 0.4); 
           
           gl_FragColor = vec4(finalColor, 1.0);
         }
@@ -111,7 +118,7 @@
     const bgMesh = new THREE.Mesh(bgGeo, bgMat);
     scene.add(bgMesh);
 
-    // ================== 2. 🏔️ 远景雪山剪影 ==================
+    // ================== 2. 远景雪山剪影 ==================
     const silhouetteGroup = new THREE.Group();
     for(let i=0; i<30; i++) {
       const mountainGeo = new THREE.ConeGeometry(3 + Math.random() * 4, 4 + Math.random() * 6, 4);
@@ -133,7 +140,6 @@
         nearStarPos[i*3+2] = (Math.random() - 0.5) * 40 - 5;
     }
     nearStarGeo.setAttribute('position', new THREE.BufferAttribute(nearStarPos, 3));
-    // 近景星空亮度也调低（opacity 从 0.8 降到 0.4）
     const nearStarMat = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.2, map: createGlowTexture(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
     const nearStars = new THREE.Points(nearStarGeo, nearStarMat);
     scene.add(nearStars);
@@ -151,7 +157,7 @@
     const reflectParticles = new THREE.Points(reflectGeo, reflectMat);
     scene.add(reflectParticles);
 
-    // ================== 5. 🌲 核心：单层平滑尖顶树 ==================
+    // ================== 5. 核心：单层平滑尖顶树 ==================
     const treeGroup = new THREE.Group();
     const treeParticleCount = 18000; 
     const treeGeo = new THREE.BufferGeometry();
@@ -231,7 +237,7 @@
     starSprite.position.copy(orb.position); 
     treeGroup.add(starSprite);
 
-    // ================== 6. 🎆 烟花系统 ==================
+    // ================== 6. 烟花系统 ==================
     const fireworkColors = [0xff69b4, 0x88ccff, 0xffd700, 0xff88aa, 0xffffff];
     const fireworks = []; 
 
@@ -338,7 +344,6 @@
       orb.scale.set(pulse, pulse, pulse);
       starSprite.scale.set(4 * pulse, 4 * pulse, 1);
 
-      // 让近景星空微微呼吸，但整体保持暗淡
       nearStarMat.opacity = 0.3 + Math.sin(time * 3) * 0.1;
 
       fireworkTimer += 0.016; 
