@@ -90,7 +90,6 @@
     for (let i = 0; i < treeParticleCount; i++) {
       const t = Math.random(); 
       const y = bottomY + t * treeHeight; 
-      // 🚨 修改点：把收缩率从 0.9 改成 0.98，让顶部变得极尖
       const radius = baseRadius * (1 - t * 0.98); 
       const r = radius * Math.sqrt(Math.random()); 
       const angle = Math.random() * Math.PI * 2;
@@ -121,16 +120,16 @@
     const treeParticles = new THREE.Points(treeGeo, treeMat);
     treeGroup.add(treeParticles);
 
-    // ================== 4. 🌟 短小精悍的树干 ==================
-    const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 1.5, 16); // 高度从3.5改成1.5
+    // ================== 4. 🌟 隐秘的树干 (纯黑深色) ==================
+    const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 1.5, 16); 
     const trunkMat = new THREE.MeshStandardMaterial({ 
-        color: 0x0a121c, 
-        roughness: 0.9,
-        transparent: true,
-        opacity: 0.85
+        color: 0x000000, // 纯黑，彻底融入黑夜
+        roughness: 1.0,
+        metalness: 0.0,
+        transparent: false // 取消透明
     });
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-    trunk.position.y = bottomY + 0.5; // 位置相应下移，贴着地面
+    trunk.position.y = bottomY + 0.5; 
     treeGroup.add(trunk);
 
     // ================== 5. 环绕细光环 ==================
@@ -141,7 +140,6 @@
     const spiralTurns = 6;
     for (let i = 0; i < spiralCount; i++) {
       const t = i / spiralCount; const y = bottomY + t * treeHeight; 
-      // 光环也要跟着变尖
       const r = baseRadius * (1 - t * 0.98) + 0.3; 
       const angle = t * Math.PI * 2 * spiralTurns;
       spiralPositions[i*3] = Math.cos(angle) * r; spiralPositions[i*3+1] = y; spiralPositions[i*3+2] = Math.sin(angle) * r;
@@ -155,9 +153,8 @@
     treeGroup.add(spiralParticles);
     scene.add(treeGroup);
 
-    // ================== 6. 🌟 精致小巧的顶部圆球光晕 ==================
-    // 球体缩小
-    const orbGeo = new THREE.SphereGeometry(0.45, 32, 32); // 半径从0.6缩小到0.45
+    // ================== 6. 精致小巧的顶部圆球光晕 ==================
+    const orbGeo = new THREE.SphereGeometry(0.45, 32, 32); 
     const orbMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         emissive: 0xcceeff, 
@@ -166,12 +163,11 @@
         metalness: 0.2
     });
     const orb = new THREE.Mesh(orbGeo, orbMat);
-    orb.position.set(0, bottomY + treeHeight + 0.5, 0); // 稍微往下贴紧树尖
+    orb.position.set(0, bottomY + treeHeight + 0.5, 0); 
     treeGroup.add(orb);
 
-    // 球体外围光晕缩小
     const starSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: createTopStarTexture(), color: 0x88bbff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    starSprite.scale.set(4, 4, 1); // 光晕尺寸从6缩小到4
+    starSprite.scale.set(4, 4, 1); 
     starSprite.position.copy(orb.position); 
     treeGroup.add(starSprite);
 
