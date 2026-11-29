@@ -45,7 +45,8 @@
     scene.fog = new THREE.FogExp2(0x010208, 0.015);
 
     const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 8, 28); 
+    // 🚨 相机拉近：Z 从 28 变成 22，Y 稍微降低一点，让树占据更多画面
+    camera.position.set(0, 7, 22); 
     camera.lookAt(0, 6, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -70,7 +71,6 @@
           
           vec3 finalColor = mix(dark, color1, mixVal * 0.5);
           
-          // 远景星空
           float stars = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
           if(stars > 0.997) finalColor += vec3(0.6, 0.7, 1.0);
           else if(stars > 0.99) finalColor += vec3(0.3, 0.4, 0.6);
@@ -86,7 +86,6 @@
     // ================== 2. 🏙️ 远景剪影：连绵雪山/城市轮廓 ==================
     const silhouetteGroup = new THREE.Group();
     for(let i=0; i<30; i++) {
-      // 用暗色多边形模拟远处山脉
       const mountainGeo = new THREE.ConeGeometry(3 + Math.random() * 4, 3 + Math.random() * 5, 4);
       const mountainMat = new THREE.MeshBasicMaterial({ color: 0x020610, transparent: true, opacity: 0.8 });
       const mountain = new THREE.Mesh(mountainGeo, mountainMat);
@@ -96,7 +95,7 @@
     }
     scene.add(silhouetteGroup);
 
-    // ================== 3. 近景星空（高亮闪烁的星星） ==================
+    // ================== 3. 近景星空 ==================
     const nearStarGeo = new THREE.BufferGeometry();
     const nearStarCount = 200;
     const nearStarPos = new Float32Array(nearStarCount * 3);
@@ -123,22 +122,36 @@
     const reflectParticles = new THREE.Points(reflectGeo, reflectMat);
     scene.add(reflectParticles);
 
-    // ================== 5. 核心：尖端粒子树 ==================
+    // ================== 5. 🌲 核心：分层粒子树 ==================
     const treeGroup = new THREE.Group();
-    const treeParticleCount = 15000; 
+    const treeParticleCount = 18000; 
     const treeGeo = new THREE.BufferGeometry();
     const treePositions = new Float32Array(treeParticleCount * 3);
     const treeColors = new Float32Array(treeParticleCount * 3);
 
-    const treeHeight = 12; 
-    const baseRadius = 5.0; 
+    const treeHeight = 11; 
+    const baseRadius = 5.5; 
     const bottomY = -1; 
+    const layers = 6; // 🌟 分层数量
 
     for (let i = 0; i < treeParticleCount; i++) {
-      const t = Math.random(); 
-      const y = bottomY + t * treeHeight; 
-      const radius = baseRadius * (1 - t * 0.98); 
-      const r = radius * Math.sqrt(Math.random()); 
+      // 1. 决定粒子属于哪一层 (0 是最底层，layers-1 是最顶层)
+      const layerIndex = Math.floor(Math.random() * layers);
+      const tLayer = layerIndex / layers; // 该层在总高度上的比例
+      
+      // 2. 计算该层的相对高度和宽度
+      // 每层内部随机分布高度 (0~1)
+      const localT = Math.random(); 
+      
+      // 整体高度 = 底部基础高度 + 层数偏移 + 层内偏移
+      const y = bottomY + (tLayer * treeHeight) + (localT * (treeHeight / layers));
+      
+      // 3. 计算该层的最大半径（从上到下递增）
+      // 底层宽，顶层窄
+      const layerRadius = baseRadius * (1 - tLayer * 0.85); 
+      
+      // 粒子在半径内的随机分布
+      const r = layerRadius * Math.sqrt(Math.random()); 
       const angle = Math.random() * Math.PI * 2;
       
       treePositions[i*3] = Math.cos(angle) * r; 
@@ -147,31 +160,40 @@
       
       const color = new THREE.Color();
       const rand = Math.random();
-      if (rand > 0.93) color.setHex(0xffd700);
-      else if (rand > 0.5) color.setHex(0x88ccff);
-      else color.setHex(0xffffff);
+      
+      if (rand > 0.93) color.setHex(0xffd700); // 香槟金
+      else if (rand > 0.5) color.setHex(0x88ccff); // 冰蓝
+      else color.setHex(0xffffff); // 纯白
       
       treeColors[i*3] = color.r; treeColors[i*3+1] = color.g; treeColors[i*3+2] = color.b;
     }
+
     treeGeo.setAttribute('position', new THREE.BufferAttribute(treePositions, 3));
     treeGeo.setAttribute('color', new THREE.BufferAttribute(treeColors, 3));
-    const treeMat = new THREE.PointsMaterial({ size: 0.22, vertexColors: true, map: createGlowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const treeMat = new THREE.PointsMaterial({ size: 0.2, vertexColors: true, map: createGlowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
     const treeParticles = new THREE.Points(treeGeo, treeMat);
     treeGroup.add(treeParticles);
 
-    const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 1.5, 16); 
+    // 树干
+    const trunkGeo = new THREE.CylinderGeometry(0.6, 0.9, 1.5, 16); 
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1.0 });
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
     trunk.position.y = bottomY + 0.5; 
     treeGroup.add(trunk);
 
-    const spiralCount = 1200;
+    // 环绕光环 (根据分层稍微调整)
+    const spiralCount = 1500;
     const spiralGeo = new THREE.BufferGeometry();
     const spiralPositions = new Float32Array(spiralCount * 3);
     const spiralColors = new Float32Array(spiralCount * 3);
     const spiralTurns = 6;
     for (let i = 0; i < spiralCount; i++) {
-      const t = i / spiralCount; const y = bottomY + t * treeHeight; const r = baseRadius * (1 - t * 0.98) + 0.3; const angle = t * Math.PI * 2 * spiralTurns;
+      const t = i / spiralCount; 
+      const y = bottomY + t * treeHeight; 
+      // 光环的半径也随分层变化
+      const r = baseRadius * (1 - t * 0.85) + 0.3; 
+      const angle = t * Math.PI * 2 * spiralTurns;
       spiralPositions[i*3] = Math.cos(angle) * r; spiralPositions[i*3+1] = y; spiralPositions[i*3+2] = Math.sin(angle) * r;
       spiralColors[i*3] = 0.8; spiralColors[i*3+1] = 0.95; spiralColors[i*3+2] = 1.0;
     }
@@ -182,6 +204,7 @@
     treeGroup.add(spiralParticles);
     scene.add(treeGroup);
 
+    // 顶部圆球光晕
     const orbGeo = new THREE.SphereGeometry(0.45, 32, 32); 
     const orbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcceeff, emissiveIntensity: 1.5, roughness: 0.1 });
     const orb = new THREE.Mesh(orbGeo, orbMat);
@@ -193,36 +216,31 @@
     starSprite.position.copy(orb.position); 
     treeGroup.add(starSprite);
 
-    // ================== 6. 🎆 升级版：抛物线升空与爆炸烟花系统 ==================
+    // ================== 6. 🎆 烟花系统 ==================
     const fireworkColors = [0xff69b4, 0x88ccff, 0xffd700, 0xff88aa, 0xffffff];
     const fireworks = []; 
 
     function spawnFirework() {
-      // 从屏幕底部两侧发射
       const isLeft = Math.random() > 0.5;
       const startX = isLeft ? -15 - Math.random()*5 : 15 + Math.random()*5; 
       const startY = -5; 
       const startZ = (Math.random() - 0.5) * 15 - 10; 
       
-      // 爆炸点偏向中心，但有一定随机性
       const targetX = (Math.random() - 0.5) * 20;
       const targetY = Math.random() * 10 + 8;
       const targetZ = startZ + (Math.random() - 0.5) * 5;
 
       const color = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
 
-      // 火箭点
       const rocketGeo = new THREE.BufferGeometry();
       rocketGeo.setAttribute('position', new THREE.Float32BufferAttribute([startX, startY, startZ], 3));
       const rocketMat = new THREE.PointsMaterial({ color: color, size: 0.5, map: createGlowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const rocket = new THREE.Points(rocketGeo, rocketMat);
       scene.add(rocket);
 
-      // 🌟 真实抛物线速度计算：使用贝塞尔曲线或者简单的目标导向+重力
-      // 为了让弹道弯曲，我们给一个向上的初速度，然后在飞行中施加朝向目标点的横向力
-      const vx = (targetX - startX) * 0.025; // 横向速度
-      const vy = (targetY - startY) * 0.035; // 纵向速度
-      const vz = (targetZ - startZ) * 0.025; 
+      const vx = (targetX - startX) * 0.025;
+      const vy = (targetY - startY) * 0.035;
+      const vz = (targetZ - startZ) * 0.025;
       
       fireworks.push({
         state: 'rising',
@@ -230,12 +248,12 @@
         velocity: { x: vx, y: vy, z: vz },
         targetPos: { x: targetX, y: targetY, z: targetZ },
         color: color,
-        trailPositions: [] // 用于记录拖尾
+        trailPositions: []
       });
     }
 
     function explode(x, y, z, color) {
-      const particleCount = 180; // 爆炸粒子数
+      const particleCount = 180; 
       const geo = new THREE.BufferGeometry();
       const positions = new Float32Array(particleCount * 3);
       const velocities = [];
@@ -304,40 +322,32 @@
       orb.scale.set(pulse, pulse, pulse);
       starSprite.scale.set(4 * pulse, 4 * pulse, 1);
 
-      // 星星闪烁
       nearStarMat.opacity = 0.6 + Math.sin(time * 3) * 0.3;
 
-      // 🎆 烟花生成频率
       fireworkTimer += 0.016; 
       if (fireworkTimer > 0.6) { 
         spawnFirework();
         fireworkTimer = 0;
       }
 
-      // 🎆 烟花物理更新
       for (let i = fireworks.length - 1; i >= 0; i--) {
         const fw = fireworks[i];
         
-        // 1. 升空状态
         if (fw.state === 'rising') {
           const positions = fw.mesh.geometry.attributes.position.array;
           
-          // 记录拖尾
           fw.trailPositions.push({ x: positions[0], y: positions[1], z: positions[2] });
           if (fw.trailPositions.length > 20) fw.trailPositions.shift();
 
-          // 更新位置
           positions[0] += fw.velocity.x;
           positions[1] += fw.velocity.y;
           positions[2] += fw.velocity.z;
           
-          // 模拟重力（让抛物线弯曲）
-          fw.velocity.y -= 0.004; // 重力影响纵向速度
-          fw.velocity.x *= 0.995; // 轻微空气阻力
+          fw.velocity.y -= 0.004; 
+          fw.velocity.x *= 0.995; 
           
           fw.mesh.geometry.attributes.position.needsUpdate = true;
 
-          // 判断是否到达最高点或目标点触发爆炸
           if (fw.velocity.y <= 0 || positions[1] >= fw.targetPos.y) {
             explode(positions[0], positions[1], positions[2], fw.color);
             scene.remove(fw.mesh);
@@ -346,7 +356,6 @@
             fireworks.splice(i, 1);
           }
         } 
-        // 2. 爆炸状态
         else if (fw.state === 'exploding') {
           const positions = fw.mesh.geometry.attributes.position.array;
           
@@ -355,7 +364,6 @@
             positions[j*3+1] += fw.velocities[j].y;
             positions[j*3+2] += fw.velocities[j].z;
             
-            // 重力与阻力
             fw.velocities[j].y -= 0.006; 
             fw.velocities[j].x *= 0.97;
             fw.velocities[j].y *= 0.97;
