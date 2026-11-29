@@ -76,7 +76,7 @@
     const reflectParticles = new THREE.Points(reflectGeo, reflectMat);
     scene.add(reflectParticles);
 
-    // ================== 3. 核心：稳定的粒子树 ==================
+    // ================== 3. 核心：尖端粒子树 ==================
     const treeGroup = new THREE.Group();
     const treeParticleCount = 15000; 
     const treeGeo = new THREE.BufferGeometry();
@@ -90,7 +90,8 @@
     for (let i = 0; i < treeParticleCount; i++) {
       const t = Math.random(); 
       const y = bottomY + t * treeHeight; 
-      const radius = baseRadius * (1 - t * 0.9);
+      // 🚨 修改点：把收缩率从 0.9 改成 0.98，让顶部变得极尖
+      const radius = baseRadius * (1 - t * 0.98); 
       const r = radius * Math.sqrt(Math.random()); 
       const angle = Math.random() * Math.PI * 2;
       
@@ -120,16 +121,16 @@
     const treeParticles = new THREE.Points(treeGeo, treeMat);
     treeGroup.add(treeParticles);
 
-    // ================== 4. 🌟 新增：可见的立体树干 ==================
-    const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 3.5, 16);
+    // ================== 4. 🌟 短小精悍的树干 ==================
+    const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 1.5, 16); // 高度从3.5改成1.5
     const trunkMat = new THREE.MeshStandardMaterial({ 
-        color: 0x0a121c, // 深蓝灰，隐入夜色
+        color: 0x0a121c, 
         roughness: 0.9,
         transparent: true,
-        opacity: 0.8 // 半透明，稍微透出点粒子
+        opacity: 0.85
     });
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-    trunk.position.y = bottomY + 1.0; // 树的下半部分
+    trunk.position.y = bottomY + 0.5; // 位置相应下移，贴着地面
     treeGroup.add(trunk);
 
     // ================== 5. 环绕细光环 ==================
@@ -139,7 +140,10 @@
     const spiralColors = new Float32Array(spiralCount * 3);
     const spiralTurns = 6;
     for (let i = 0; i < spiralCount; i++) {
-      const t = i / spiralCount; const y = bottomY + t * treeHeight; const r = baseRadius * (1 - t * 0.9) + 0.3; const angle = t * Math.PI * 2 * spiralTurns;
+      const t = i / spiralCount; const y = bottomY + t * treeHeight; 
+      // 光环也要跟着变尖
+      const r = baseRadius * (1 - t * 0.98) + 0.3; 
+      const angle = t * Math.PI * 2 * spiralTurns;
       spiralPositions[i*3] = Math.cos(angle) * r; spiralPositions[i*3+1] = y; spiralPositions[i*3+2] = Math.sin(angle) * r;
       spiralColors[i*3] = 0.8; spiralColors[i*3+1] = 0.95; spiralColors[i*3+2] = 1.0;
     }
@@ -151,24 +155,24 @@
     treeGroup.add(spiralParticles);
     scene.add(treeGroup);
 
-    // ================== 6. 🌟 重头戏：顶部圆形光晕球 ==================
-    // 实体发光小球
-    const orbGeo = new THREE.SphereGeometry(0.6, 32, 32);
+    // ================== 6. 🌟 精致小巧的顶部圆球光晕 ==================
+    // 球体缩小
+    const orbGeo = new THREE.SphereGeometry(0.45, 32, 32); // 半径从0.6缩小到0.45
     const orbMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        emissive: 0xcceeff, // 冰蓝发光
+        emissive: 0xcceeff, 
         emissiveIntensity: 1.5,
         roughness: 0.1,
         metalness: 0.2
     });
     const orb = new THREE.Mesh(orbGeo, orbMat);
-    orb.position.set(0, bottomY + treeHeight + 0.8, 0);
+    orb.position.set(0, bottomY + treeHeight + 0.5, 0); // 稍微往下贴紧树尖
     treeGroup.add(orb);
 
-    // 球体外围的柔和光晕 (Sprite)
+    // 球体外围光晕缩小
     const starSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: createTopStarTexture(), color: 0x88bbff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    starSprite.scale.set(6, 6, 1); 
-    starSprite.position.copy(orb.position); // 和球体位置重合
+    starSprite.scale.set(4, 4, 1); // 光晕尺寸从6缩小到4
+    starSprite.position.copy(orb.position); 
     treeGroup.add(starSprite);
 
     // ================== 纹理生成 ==================
@@ -183,14 +187,13 @@
         return new THREE.CanvasTexture(canvas);
     }
 
-    // 圆球外部的光晕纹理（不再是十字）
     function createTopStarTexture() {
         const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
         const ctx = canvas.getContext('2d');
         const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
         gradient.addColorStop(0, 'rgba(255,255,255,1)'); 
-        gradient.addColorStop(0.2, 'rgba(200,240,255,0.8)'); 
-        gradient.addColorStop(0.5, 'rgba(100,180,255,0.2)'); 
+        gradient.addColorStop(0.3, 'rgba(200,240,255,0.8)'); 
+        gradient.addColorStop(0.6, 'rgba(100,180,255,0.2)'); 
         gradient.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = gradient; ctx.fillRect(0,0,128,128);
         return new THREE.CanvasTexture(canvas);
@@ -206,10 +209,9 @@
       treeGroup.rotation.y = time * 0.1;
       spiralParticles.rotation.y = -time * 0.15;
       
-      // 球体和光晕一起呼吸
       const pulse = 1 + Math.sin(time * 2) * 0.1;
       orb.scale.set(pulse, pulse, pulse);
-      starSprite.scale.set(6 * pulse, 6 * pulse, 1);
+      starSprite.scale.set(4 * pulse, 4 * pulse, 1);
 
       renderer.render(scene, camera);
     }
