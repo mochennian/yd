@@ -53,67 +53,58 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // ================== 1. 🌌 全新顶部极光 Shader ==================
-    const bgGeo = new THREE.SphereGeometry(100, 64, 64); // 增加分段让极光更平滑
+    // ================== 1. 🌌 顶部高亮流动极光 ==================
+    const bgGeo = new THREE.SphereGeometry(100, 64, 64); 
     const bgMat = new THREE.ShaderMaterial({
       uniforms: { time: { value: 0 } },
       vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
         uniform float time; varying vec2 vUv;
         
-        // 模拟噪波让极光边缘不规则
         float noise(vec2 p) {
             return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
         }
 
         void main() {
-          float y = vUv.y; // 0在底部，1在顶部
+          float y = vUv.y; // 0底 1顶
           float x = vUv.x;
           
-          // 基础夜空底色
           vec3 dark = vec3(0.01, 0.02, 0.05);
           vec3 finalColor = dark;
           
-          // 极光只分布在上半部分 (y > 0.5)
-          if(y > 0.4) {
-              // 极光波纹 (随时间流动)
-              float wave1 = sin(x * 8.0 + time * 0.2 + y * 5.0) * 0.5 + 0.5;
-              float wave2 = cos(x * 6.0 - time * 0.15 + y * 8.0) * 0.5 + 0.5;
-              float wave3 = sin(x * 12.0 + time * 0.3) * 0.5 + 0.5;
+          // 🌟 只在顶部 (y > 0.5) 生成极光
+          if(y > 0.5) {
+              // 让极光像波浪一样流动
+              float wave1 = sin(x * 4.0 + time * 0.4 + y * 8.0) * 0.5 + 0.5;
+              float wave2 = cos(x * 3.0 - time * 0.3 + y * 10.0) * 0.5 + 0.5;
+              float wave3 = sin(x * 6.0 + time * 0.6) * 0.5 + 0.5;
               
-              // 顶部紫色和绿色极光带
-              vec3 auroraGreen = vec3(0.1, 0.8, 0.5);
-              vec3 auroraPurple = vec3(0.5, 0.2, 0.7);
-              vec3 auroraBlue = vec3(0.1, 0.4, 0.9);
+              // 颜色：翠绿、紫红、幽蓝
+              vec3 auroraGreen = vec3(0.1, 0.9, 0.5);
+              vec3 auroraPurple = vec3(0.7, 0.2, 0.8);
+              vec3 auroraBlue = vec3(0.1, 0.5, 0.9);
               
-              // 混合极光颜色，形成交织感
               vec3 auroraColor = mix(auroraGreen, auroraPurple, wave1);
               auroraColor = mix(auroraColor, auroraBlue, wave2 * 0.5);
               
-              // 极光的边缘衰减 (顶部淡出，底部淡出)
-              float mask = smoothstep(0.4, 0.6, y) * (1.0 - smoothstep(0.9, 1.0, y));
+              // 极光在顶部的上下衰减，让边缘柔和
+              float mask = smoothstep(0.5, 0.65, y) * (1.0 - smoothstep(0.9, 1.0, y));
               
-              // 极光强度
-              float intensity = (wave1 * wave2 * 0.8 + wave3 * 0.2) * mask;
+              // 增强极光的亮度
+              float intensity = (wave1 * wave2 * 1.2 + wave3 * 0.5) * mask * 1.5;
               
-              finalColor += auroraColor * intensity * 0.6;
+              finalColor += auroraColor * intensity;
           }
           
-          // 底部水面倒影 (y < 0.4 且带一点极光颜色)
+          // 底部水面倒影
           if(y < 0.4) {
-              float reflectWave = sin(x * 20.0 + time) * 0.02;
-              vec3 reflectColor = vec3(0.05, 0.15, 0.2); // 暗青色倒影
-              // 模拟水面波纹
-              if(sin(x * 50.0 + time * 2.0) * 0.5 + 0.5 > 0.95) {
-                  reflectColor += vec3(0.1, 0.3, 0.4); 
-              }
+              vec3 reflectColor = vec3(0.05, 0.15, 0.2);
               finalColor = mix(dark, reflectColor, smoothstep(0.4, 0.0, y));
           }
 
-          // 星星 (全局分布)
-          float stars = noise(vUv * 500.0);
-          if(stars > 0.998) finalColor += vec3(0.8, 0.9, 1.0);
-          else if(stars > 0.99) finalColor += vec3(0.4, 0.5, 0.8);
+          // 增加一点点微弱的星星（减少密度以免抢极光的风头）
+          float stars = noise(vUv * 800.0);
+          if(stars > 0.999) finalColor += vec3(0.8, 0.9, 1.0);
           
           gl_FragColor = vec4(finalColor, 1.0);
         }
@@ -188,9 +179,9 @@
       const color = new THREE.Color();
       const rand = Math.random();
       
-      if (rand > 0.93) color.setHex(0xffd700); // 香槟金
-      else if (rand > 0.5) color.setHex(0x88ccff); // 冰蓝
-      else color.setHex(0xffffff); // 纯白
+      if (rand > 0.93) color.setHex(0xffd700); 
+      else if (rand > 0.5) color.setHex(0x88ccff); 
+      else color.setHex(0xffffff); 
       
       treeColors[i*3] = color.r; treeColors[i*3+1] = color.g; treeColors[i*3+2] = color.b;
     }
@@ -340,7 +331,9 @@
       requestAnimationFrame(animate);
       const time = performance.now() * 0.001;
       
-      bgMat.uniforms.time.value = time; // 驱动极光流动
+      // 让极光动起来
+      bgMat.uniforms.time.value = time; 
+      
       treeGroup.rotation.y = time * 0.1;
       spiralParticles.rotation.y = -time * 0.15;
       
