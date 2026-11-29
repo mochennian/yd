@@ -53,7 +53,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // ================== 1. 🌌 顶部高亮流动极光 ==================
+    // ================== 1. 🌌 顶部极光 + 🌟 恢复的暗色星空 ==================
     const bgGeo = new THREE.SphereGeometry(100, 64, 64); 
     const bgMat = new THREE.ShaderMaterial({
       uniforms: { time: { value: 0 } },
@@ -66,20 +66,18 @@
         }
 
         void main() {
-          float y = vUv.y; // 0底 1顶
+          float y = vUv.y; 
           float x = vUv.x;
           
           vec3 dark = vec3(0.01, 0.02, 0.05);
           vec3 finalColor = dark;
           
-          // 🌟 只在顶部 (y > 0.5) 生成极光
+          // 极光 (y > 0.5)
           if(y > 0.5) {
-              // 让极光像波浪一样流动
               float wave1 = sin(x * 4.0 + time * 0.4 + y * 8.0) * 0.5 + 0.5;
               float wave2 = cos(x * 3.0 - time * 0.3 + y * 10.0) * 0.5 + 0.5;
               float wave3 = sin(x * 6.0 + time * 0.6) * 0.5 + 0.5;
               
-              // 颜色：翠绿、紫红、幽蓝
               vec3 auroraGreen = vec3(0.1, 0.9, 0.5);
               vec3 auroraPurple = vec3(0.7, 0.2, 0.8);
               vec3 auroraBlue = vec3(0.1, 0.5, 0.9);
@@ -87,10 +85,7 @@
               vec3 auroraColor = mix(auroraGreen, auroraPurple, wave1);
               auroraColor = mix(auroraColor, auroraBlue, wave2 * 0.5);
               
-              // 极光在顶部的上下衰减，让边缘柔和
               float mask = smoothstep(0.5, 0.65, y) * (1.0 - smoothstep(0.9, 1.0, y));
-              
-              // 增强极光的亮度
               float intensity = (wave1 * wave2 * 1.2 + wave3 * 0.5) * mask * 1.5;
               
               finalColor += auroraColor * intensity;
@@ -102,9 +97,11 @@
               finalColor = mix(dark, reflectColor, smoothstep(0.4, 0.0, y));
           }
 
-          // 增加一点点微弱的星星（减少密度以免抢极光的风头）
+          // 🌟 恢复星空，但亮度调低：
+          // 原来阈值是 0.999 太稀疏，0.99 太亮，这里用 0.995 保证数量
           float stars = noise(vUv * 800.0);
-          if(stars > 0.999) finalColor += vec3(0.8, 0.9, 1.0);
+          if(stars > 0.996) finalColor += vec3(0.4, 0.5, 0.7); // 暗蓝色的星星
+          else if(stars > 0.993) finalColor += vec3(0.2, 0.25, 0.4); // 更暗的星星
           
           gl_FragColor = vec4(finalColor, 1.0);
         }
@@ -136,7 +133,8 @@
         nearStarPos[i*3+2] = (Math.random() - 0.5) * 40 - 5;
     }
     nearStarGeo.setAttribute('position', new THREE.BufferAttribute(nearStarPos, 3));
-    const nearStarMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, map: createGlowTexture(), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    // 近景星空亮度也调低（opacity 从 0.8 降到 0.4）
+    const nearStarMat = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.2, map: createGlowTexture(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
     const nearStars = new THREE.Points(nearStarGeo, nearStarMat);
     scene.add(nearStars);
 
@@ -331,7 +329,6 @@
       requestAnimationFrame(animate);
       const time = performance.now() * 0.001;
       
-      // 让极光动起来
       bgMat.uniforms.time.value = time; 
       
       treeGroup.rotation.y = time * 0.1;
@@ -341,7 +338,8 @@
       orb.scale.set(pulse, pulse, pulse);
       starSprite.scale.set(4 * pulse, 4 * pulse, 1);
 
-      nearStarMat.opacity = 0.6 + Math.sin(time * 3) * 0.3;
+      // 让近景星空微微呼吸，但整体保持暗淡
+      nearStarMat.opacity = 0.3 + Math.sin(time * 3) * 0.1;
 
       fireworkTimer += 0.016; 
       if (fireworkTimer > 0.6) { 
