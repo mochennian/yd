@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>极光冰蓝 · 香槟点缀</title>
+  <title>To: 杨笛 - Merry Christmas</title>
   <style>
     body { margin: 0; overflow: hidden; background: #010208; }
     canvas { display: block; }
+    
+    /* 底部文字（保持冰蓝色） */
     #text {
       position: absolute; bottom: 8%; width: 100%; text-align: center;
       color: rgba(220, 240, 255, 0.95); font-family: 'Georgia', serif;
@@ -14,9 +16,32 @@
       text-shadow: 0 0 20px rgba(100, 200, 255, 0.8), 0 0 40px rgba(100, 200, 255, 0.4); 
       pointer-events: none; z-index: 10;
     }
+
+    /* 🌟 右上角专属 To 文字 (粉色温暖版) */
+    #to-text {
+      position: absolute; top: 6%; right: 8%; 
+      /* 使用樱花粉/暖粉色 */
+      color: #ffb3d9; 
+      font-family: 'Georgia', serif;
+      font-size: 1.6rem; font-style: italic; letter-spacing: 2px;
+      /* 把发光阴影改成浅粉色，增加高级感 */
+      text-shadow: 0 0 15px rgba(255, 150, 200, 0.9), 0 0 30px rgba(255, 100, 180, 0.5);
+      pointer-events: none; z-index: 10;
+      /* 保留轻微的浮动动画 */
+      animation: floatText 3s ease-in-out infinite;
+    }
+
+    @keyframes floatText {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+      100% { transform: translateY(0px); }
+    }
   </style>
 </head>
 <body>
+  <!-- 右上角的 To 文字 -->
+  <div id="to-text">To: 杨笛</div>
+
   <div id="text">Merry Christmas</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -120,13 +145,13 @@
     const treeParticles = new THREE.Points(treeGeo, treeMat);
     treeGroup.add(treeParticles);
 
-    // ================== 4. 🌟 隐秘的树干 (纯黑深色) ==================
+    // ================== 4. 隐秘的树干 (纯黑深色) ==================
     const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 1.5, 16); 
     const trunkMat = new THREE.MeshStandardMaterial({ 
-        color: 0x000000, // 纯黑，彻底融入黑夜
+        color: 0x000000, 
         roughness: 1.0,
         metalness: 0.0,
-        transparent: false // 取消透明
+        transparent: false 
     });
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
     trunk.position.y = bottomY + 0.5; 
