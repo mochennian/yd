@@ -8,7 +8,7 @@
     body { margin: 0; overflow: hidden; background: #010208; }
     canvas { display: block; }
     
-    /* 底部文字（保持冰蓝色） */
+    /* 底部文字 */
     #text {
       position: absolute; bottom: 8%; width: 100%; text-align: center;
       color: rgba(220, 240, 255, 0.95); font-family: 'Georgia', serif;
@@ -17,17 +17,14 @@
       pointer-events: none; z-index: 10;
     }
 
-    /* 🌟 右上角专属 To 文字 (粉色温暖版) */
+    /* 右上角专属 To 文字 (粉色温暖版) */
     #to-text {
       position: absolute; top: 6%; right: 8%; 
-      /* 使用樱花粉/暖粉色 */
       color: #ffb3d9; 
       font-family: 'Georgia', serif;
       font-size: 1.6rem; font-style: italic; letter-spacing: 2px;
-      /* 把发光阴影改成浅粉色，增加高级感 */
       text-shadow: 0 0 15px rgba(255, 150, 200, 0.9), 0 0 30px rgba(255, 100, 180, 0.5);
       pointer-events: none; z-index: 10;
-      /* 保留轻微的浮动动画 */
       animation: floatText 3s ease-in-out infinite;
     }
 
@@ -39,9 +36,7 @@
   </style>
 </head>
 <body>
-  <!-- 右上角的 To 文字 -->
   <div id="to-text">To: 杨笛</div>
-
   <div id="text">Merry Christmas</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -145,19 +140,14 @@
     const treeParticles = new THREE.Points(treeGeo, treeMat);
     treeGroup.add(treeParticles);
 
-    // ================== 4. 隐秘的树干 (纯黑深色) ==================
+    // 隐秘的树干
     const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 1.5, 16); 
-    const trunkMat = new THREE.MeshStandardMaterial({ 
-        color: 0x000000, 
-        roughness: 1.0,
-        metalness: 0.0,
-        transparent: false 
-    });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1.0, metalness: 0.0 });
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
     trunk.position.y = bottomY + 0.5; 
     treeGroup.add(trunk);
 
-    // ================== 5. 环绕细光环 ==================
+    // 环绕细光环
     const spiralCount = 1200;
     const spiralGeo = new THREE.BufferGeometry();
     const spiralPositions = new Float32Array(spiralCount * 3);
@@ -172,21 +162,14 @@
     }
     spiralGeo.setAttribute('position', new THREE.BufferAttribute(spiralPositions, 3));
     spiralGeo.setAttribute('color', new THREE.BufferAttribute(spiralColors, 3));
-    
     const spiralMat = new THREE.PointsMaterial({ size: 0.25, vertexColors: true, map: createGlowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 });
     const spiralParticles = new THREE.Points(spiralGeo, spiralMat);
     treeGroup.add(spiralParticles);
     scene.add(treeGroup);
 
-    // ================== 6. 精致小巧的顶部圆球光晕 ==================
+    // 顶部圆球
     const orbGeo = new THREE.SphereGeometry(0.45, 32, 32); 
-    const orbMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: 0xcceeff, 
-        emissiveIntensity: 1.5,
-        roughness: 0.1,
-        metalness: 0.2
-    });
+    const orbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcceeff, emissiveIntensity: 1.5, roughness: 0.1, metalness: 0.2 });
     const orb = new THREE.Mesh(orbGeo, orbMat);
     orb.position.set(0, bottomY + treeHeight + 0.5, 0); 
     treeGroup.add(orb);
@@ -195,6 +178,65 @@
     starSprite.scale.set(4, 4, 1); 
     starSprite.position.copy(orb.position); 
     treeGroup.add(starSprite);
+
+    // ================== 4. 🎆 新增：动态烟花系统 ==================
+    const fireworks = [];
+    const fireworkColors = [0xff69b4, 0x88ccff, 0xffd700, 0xff88aa, 0xffffff]; // 粉、冰蓝、金、浅粉、白
+
+    // 创建单个烟花
+    function createFirework() {
+      const particleCount = 100 + Math.floor(Math.random() * 50);
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(particleCount * 3);
+      const velocities = []; // 存储每个粒子的飞行速度
+      
+      // 随机位置：偏向左侧和背景远处
+      const xPos = (Math.random() - 0.7) * 30 - 5; // 偏向左侧
+      const yPos = Math.random() * 15 + 5; // 空中
+      const zPos = (Math.random() - 0.5) * 20 - 10; // 远景
+
+      const color = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+      
+      for (let i = 0; i < particleCount; i++) {
+        // 粒子初始都在爆炸中心
+        positions[i*3] = xPos;
+        positions[i*3+1] = yPos;
+        positions[i*3+2] = zPos;
+        
+        // 球面随机散射速度
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos((Math.random() * 2) - 1);
+        const speed = Math.random() * 0.2 + 0.05; 
+        
+        velocities.push({
+          x: Math.sin(phi) * Math.cos(theta) * speed,
+          y: Math.sin(phi) * Math.sin(theta) * speed,
+          z: Math.cos(phi) * speed
+        });
+      }
+      
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      
+      const mat = new THREE.PointsMaterial({
+        color: color,
+        size: 0.3,
+        map: createGlowTexture(),
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      
+      const particles = new THREE.Points(geo, mat);
+      scene.add(particles);
+      
+      fireworks.push({
+        mesh: particles,
+        velocities: velocities,
+        life: 1.0, // 寿命 (1.0 到 0)
+        decay: 0.015 + Math.random() * 0.01 // 衰减速度
+      });
+    }
 
     // ================== 纹理生成 ==================
     function createGlowTexture() {
@@ -221,18 +263,59 @@
     }
 
     // ================== 动画 ==================
+    let fireworkTimer = 0;
+
     function animate() {
       requestAnimationFrame(animate);
       const time = performance.now() * 0.001;
       
       bgMat.uniforms.time.value = time * 0.1;
-      
       treeGroup.rotation.y = time * 0.1;
       spiralParticles.rotation.y = -time * 0.15;
       
       const pulse = 1 + Math.sin(time * 2) * 0.1;
       orb.scale.set(pulse, pulse, pulse);
       starSprite.scale.set(4 * pulse, 4 * pulse, 1);
+
+      // 🎆 烟花生成逻辑：每隔一小段时间放一个
+      fireworkTimer += 0.016; // 粗略估计每帧时间
+      if (fireworkTimer > 0.8) { // 每 0.8 秒左右放一个
+        createFirework();
+        fireworkTimer = 0;
+      }
+
+      // 🎆 烟花粒子物理更新
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const fw = fireworks[i];
+        const positions = fw.mesh.geometry.attributes.position.array;
+        
+        for (let j = 0; j < fw.velocities.length; j++) {
+          // 更新位置
+          positions[j*3] += fw.velocities[j].x;
+          positions[j*3+1] += fw.velocities[j].y;
+          positions[j*3+2] += fw.velocities[j].z;
+          
+          // 模拟重力（让粒子最后稍微下落）
+          fw.velocities[j].y -= 0.003; 
+          // 模拟阻力
+          fw.velocities[j].x *= 0.98;
+          fw.velocities[j].y *= 0.98;
+          fw.velocities[j].z *= 0.98;
+        }
+        fw.mesh.geometry.attributes.position.needsUpdate = true;
+        
+        // 更新寿命和透明度
+        fw.life -= fw.decay;
+        fw.mesh.material.opacity = fw.life;
+        
+        // 寿命结束，移除烟花
+        if (fw.life <= 0) {
+          scene.remove(fw.mesh);
+          fw.mesh.geometry.dispose();
+          fw.mesh.material.dispose();
+          fireworks.splice(i, 1);
+        }
+      }
 
       renderer.render(scene, camera);
     }
