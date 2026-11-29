@@ -45,7 +45,6 @@
     scene.fog = new THREE.FogExp2(0x010208, 0.015);
 
     const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-    // 🚨 相机拉近：Z 从 28 变成 22，Y 稍微降低一点，让树占据更多画面
     camera.position.set(0, 7, 22); 
     camera.lookAt(0, 6, 0);
 
@@ -83,7 +82,7 @@
     const bgMesh = new THREE.Mesh(bgGeo, bgMat);
     scene.add(bgMesh);
 
-    // ================== 2. 🏙️ 远景剪影：连绵雪山/城市轮廓 ==================
+    // ================== 2. 🏙️ 远景剪影 ==================
     const silhouetteGroup = new THREE.Group();
     for(let i=0; i<30; i++) {
       const mountainGeo = new THREE.ConeGeometry(3 + Math.random() * 4, 3 + Math.random() * 5, 4);
@@ -122,7 +121,7 @@
     const reflectParticles = new THREE.Points(reflectGeo, reflectMat);
     scene.add(reflectParticles);
 
-    // ================== 5. 🌲 核心：分层粒子树 ==================
+    // ================== 5. 🌲 核心：分层圆锥尖顶树 ==================
     const treeGroup = new THREE.Group();
     const treeParticleCount = 18000; 
     const treeGeo = new THREE.BufferGeometry();
@@ -132,26 +131,30 @@
     const treeHeight = 11; 
     const baseRadius = 5.5; 
     const bottomY = -1; 
-    const layers = 6; // 🌟 分层数量
+    const layers = 6; // 6 层
 
     for (let i = 0; i < treeParticleCount; i++) {
-      // 1. 决定粒子属于哪一层 (0 是最底层，layers-1 是最顶层)
+      // 随机决定属于哪一层
       const layerIndex = Math.floor(Math.random() * layers);
-      const tLayer = layerIndex / layers; // 该层在总高度上的比例
+      // 每层的起始高度比例
+      const layerBaseT = layerIndex / layers;
+      // 每层的高度比例
+      const layerHeightT = 1 / layers;
       
-      // 2. 计算该层的相对高度和宽度
-      // 每层内部随机分布高度 (0~1)
+      // 在层内随机高度 (0~1)
       const localT = Math.random(); 
       
-      // 整体高度 = 底部基础高度 + 层数偏移 + 层内偏移
-      const y = bottomY + (tLayer * treeHeight) + (localT * (treeHeight / layers));
+      // 计算实际的 Y 坐标
+      const y = bottomY + (layerBaseT + localT * layerHeightT) * treeHeight;
       
-      // 3. 计算该层的最大半径（从上到下递增）
-      // 底层宽，顶层窄
-      const layerRadius = baseRadius * (1 - tLayer * 0.85); 
+      // 🌟 核心算法：每一层都是一个独立的圆锥
+      // 该层的最大半径（底部）
+      const layerMaxRadius = baseRadius * (1 - layerBaseT * 0.85); 
+      // 该层在 localT 高度处的半径（线性收缩，保证是尖顶）
+      const currentRadius = layerMaxRadius * (1 - localT);
       
-      // 粒子在半径内的随机分布
-      const r = layerRadius * Math.sqrt(Math.random()); 
+      // 为了防止空心，粒子在半径内随机分布
+      const r = currentRadius * Math.sqrt(Math.random()); 
       const angle = Math.random() * Math.PI * 2;
       
       treePositions[i*3] = Math.cos(angle) * r; 
@@ -182,7 +185,7 @@
     trunk.position.y = bottomY + 0.5; 
     treeGroup.add(trunk);
 
-    // 环绕光环 (根据分层稍微调整)
+    // 环绕光环
     const spiralCount = 1500;
     const spiralGeo = new THREE.BufferGeometry();
     const spiralPositions = new Float32Array(spiralCount * 3);
@@ -191,7 +194,6 @@
     for (let i = 0; i < spiralCount; i++) {
       const t = i / spiralCount; 
       const y = bottomY + t * treeHeight; 
-      // 光环的半径也随分层变化
       const r = baseRadius * (1 - t * 0.85) + 0.3; 
       const angle = t * Math.PI * 2 * spiralTurns;
       spiralPositions[i*3] = Math.cos(angle) * r; spiralPositions[i*3+1] = y; spiralPositions[i*3+2] = Math.sin(angle) * r;
@@ -208,7 +210,7 @@
     const orbGeo = new THREE.SphereGeometry(0.45, 32, 32); 
     const orbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcceeff, emissiveIntensity: 1.5, roughness: 0.1 });
     const orb = new THREE.Mesh(orbGeo, orbMat);
-    orb.position.set(0, bottomY + treeHeight + 0.5, 0); 
+    orb.position.set(0, bottomY + treeHeight + 0.3, 0); 
     treeGroup.add(orb);
 
     const starSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: createTopStarTexture(), color: 0x88bbff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
